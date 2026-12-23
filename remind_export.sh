@@ -8,7 +8,7 @@ MESSAGE="Request a claude.ai export (Settings > Privacy > Export data). When the
 save the manifest into $PROJECT_DIR and double-click \"Fetch Claude export\" on your desktop \
 within 24 hours."
 
-notify-send -a "Claude dashboard" -u critical "Time for your monthly Claude export" "$MESSAGE" 2>/dev/null || true
+notify-send -a "AI Usage Tracking Dashboard" -u critical "Time for your monthly Claude export" "$MESSAGE" 2>/dev/null || true
 
 if [ -n "$CLAUDE_DASH_NTFY_TOPIC" ]; then
     curl -s -H "Title: Time for your monthly Claude export" -H "Tags: calendar" \

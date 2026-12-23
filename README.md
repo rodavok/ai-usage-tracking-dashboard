@@ -1,4 +1,4 @@
-# Claude Dashboard
+# AI Usage Tracking Dashboard
 
 Analyze your claude.ai chats and [Claude Code](https://claude.ai/code) sessions in one interactive dashboard showing topics, token consumption, and energy estimates.
 

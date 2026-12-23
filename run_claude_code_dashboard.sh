@@ -10,7 +10,7 @@ PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 LOG_FILE="$PROJECT_DIR/update.log"
 
 notify() {  # notify <title> <message> <priority> <tags>
-    notify-send -a "Claude dashboard" "$1" "$2" 2>/dev/null || true
+    notify-send -a "AI Usage Tracking Dashboard" "$1" "$2" 2>/dev/null || true
     if [ -n "$CLAUDE_DASH_NTFY_TOPIC" ]; then
         curl -s -H "Title: $1" -H "Priority: $3" -H "Tags: $4" -d "$2" \
             "https://ntfy.sh/$CLAUDE_DASH_NTFY_TOPIC" > /dev/null || true
@@ -66,4 +66,4 @@ fi
 python3 export_energy_widget.py >> "$LOG_FILE" 2>&1 || log "WARNING - energy widget export failed"
 
 log "Dashboard updated ($chat_note)"
-notify "Claude dashboard updated" "Claude Code data is current; $chat_note." default chart_with_upwards_trend
+notify "AI Usage Tracking Dashboard updated" "Claude Code data is current; $chat_note." default chart_with_upwards_trend

@@ -1,5 +1,5 @@
 [Unit]
-Description=Rebuild the Claude usage dashboard at the end of each day
+Description=Rebuild the AI Usage Tracking Dashboard at the end of each day
 
 [Timer]
 OnCalendar=*-*-* 23:50:00

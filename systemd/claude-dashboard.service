@@ -1,5 +1,5 @@
 [Unit]
-Description=Rebuild the Claude usage dashboard
+Description=Rebuild the AI Usage Tracking Dashboard
 
 [Service]
 Type=oneshot

@@ -271,7 +271,7 @@ def generate_dashboard(chat_path=DEFAULT_CHAT_PATH, code_path=DEFAULT_CODE_PATH,
 if __name__ == '__main__':
     import argparse
 
-    parser = argparse.ArgumentParser(description='Build the combined Claude usage dashboard')
+    parser = argparse.ArgumentParser(description='Build the AI Usage Tracking Dashboard')
     parser.add_argument('--chat', default=DEFAULT_CHAT_PATH,
                         help=f'claude.ai data from claude_conversation_dashboard.py (default: {DEFAULT_CHAT_PATH})')
     parser.add_argument('--code', default=DEFAULT_CODE_PATH,
