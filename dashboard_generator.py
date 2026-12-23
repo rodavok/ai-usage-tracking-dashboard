@@ -25,15 +25,64 @@ def load_json(path):
     return None
 
 
+def entry_source(e):
+    """Where a ledger entry came from: 'claude.ai', 'claude-code' or 'pi'.
+
+    Vault builds before 2026-12-22 have no `source`; there an entry with a
+    `harness` came from that harness and one without is a claude.ai chat.
+    """
+    return e.get('source') or e.get('harness') or 'claude.ai'
+
+
+def derive_sources(full, stats):
+    """stats.json's `sources` block, rebuilt from the ledger for older vault builds.
+
+    The ledger has no word counts or creation dates, so words are only known for
+    claude.ai (stats.processed.words) and months go by the entry's `updated` date.
+    """
+    out = {}
+    for e in full.values():
+        s = out.setdefault(entry_source(e), {'conversations': 0, 'chats': 0, 'sessions': 0,
+                                             'words': None, 'notes': set(), 'by_month': {}})
+        s['conversations'] += 1
+        s['sessions' if e.get('project') else 'chats'] += 1
+        s['notes'].update(e.get('notes', []))
+        m = (e.get('updated') or '')[:7]
+        if m:
+            s['by_month'][m] = s['by_month'].get(m, 0) + 1
+    for name, s in out.items():
+        s['notes'] = len(s['notes'])
+        s['by_month'] = dict(sorted(s['by_month'].items()))
+        if name == 'claude.ai':
+            s['words'] = stats.get('processed', {}).get('words')
+    return out
+
+
+def derive_models(full):
+    """stats.json's `models` block, rebuilt from ledger `models` (empty if none have it)."""
+    out = {}
+    for e in full.values():
+        for m in e.get('models') or []:
+            d = out.setdefault(m, {'conversations': 0, 'sources': set(), 'notes': set()})
+            d['conversations'] += 1
+            d['sources'].add(entry_source(e))
+            d['notes'].update(e.get('notes', []))
+    return {m: {'conversations': d['conversations'], 'sources': sorted(d['sources']), 'notes': len(d['notes'])}
+            for m, d in out.items()}
+
+
 def load_vault_info(vault_path):
     """Read the vault's `_meta/ledger.json` and `stats.json` (never written).
 
     Returns None, with a warning, when no vault is given or none is found, so the
     dashboard still builds without it. Otherwise:
-      {'ledger': {uuid: entry} for claude.ai chats only (Claude Code session
-                 entries have a `harness` field and are left out),
+      {'ledger': {uuid: entry} for claude.ai chats only (Claude Code and pi
+                 entries are left out: they can't join the export),
        'share': {uuid: this chat's share of the notes it fed},
-       'meta': the subset of stats.json the page shows}
+       'meta': the subset of stats.json the page shows, plus one compact row per
+               ledger entry of every source (claude.ai, Claude Code, pi) for the
+               per-source views. Those rows are vault-only: pi and Claude Code ids
+               never match the export, so they are not joined to any record}
     """
     if not vault_path:
         return None
@@ -44,7 +93,7 @@ def load_vault_info(vault_path):
         return None
     with open(os.path.join(vault, '_meta', 'ledger.json'), encoding='utf-8') as f:
         full = json.load(f)
-    ledger = {u: e for u, e in full.items() if not e.get('harness')}
+    ledger = {u: e for u, e in full.items() if entry_source(e) == 'claude.ai'}
 
     # A note fed by several entries (chats or sessions) is split evenly between
     # them, so a chat's share of a note is 1 / (number of entries that fed it).
@@ -73,7 +122,26 @@ def load_vault_info(vault_path):
     links = sorted(({'p': proj, 't': names.get(t, t.replace('-', ' ').title()), 'w': len(pn & tn)}
                     for proj, pn in project_notes.items() for t, tn in topic_notes.items() if pn & tn),
                    key=lambda l: (-l['w'], l['p'], l['t']))
+    topic_name = lambda t: names.get(t, t.replace('-', ' ').title())
+    rows = []
+    for e in full.values():
+        row = {'s': entry_source(e), 'd': (e.get('updated') or '')[:10], 'c': e.get('class') or '',
+               't': [topic_name(t) for t in e.get('topics', [])], 'nc': len(e.get('notes', []))}
+        if e.get('hidden'):
+            row['vh'] = 1
+        if e.get('project'):
+            row['p'] = e['project']
+        if e.get('models'):
+            row['m'] = e['models']
+        rows.append(row)
+    # Prefer the vault's own per-source and per-model counts; older builds lack them
+    sources = stats.get('sources')
+    models = stats.get('models')
     meta = {
+        'rows': rows,
+        'sources': sources if sources else derive_sources(full, stats),
+        'sources_derived': not sources,
+        'models': models if models is not None else derive_models(full),
         'links': links,
         'kept': export.get('kept'),
         'skipped': export.get('skipped', {}),
@@ -82,7 +150,7 @@ def load_vault_info(vault_path):
             'total': notes.get('total'),
             'by_type': notes.get('by_type', {}),
             'by_status': notes.get('by_status', {}),
-            'by_topic': {names.get(t, t.replace('-', ' ').title()): n
+            'by_topic': {topic_name(t): n
                          for t, n in notes.get('by_topic', {}).items()},
         },
     }

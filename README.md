@@ -144,15 +144,41 @@ The vault is only read.
   are hidden or yielded no notes, and where topics came from. The reasons chats are *not* in the vault
   (before the cutoff, no reply, trivial) and how many are still waiting come from `stats.json`, so
   they cover the whole last export.
-- **Notes in the vault**: totals by type, status and topic, from `stats.json`. Whole vault; the range doesn't apply.
+- **Where the vault comes from** (whole vault): conversations, chats, sessions, words and notes for each
+  source (claude.ai, Claude Code, pi), and a stacked chart of conversations per month by source. A *chat*
+  has no session note (claude.ai chats, pi general chats); a *session* does (coding work in a project).
+  Notes counts the vault notes citing each source, so a note made from several sources counts once for
+  each and the rows don't add up to the vault total. Numbers come straight from `stats.json`'s `sources`
+  block. Vault builds from before 2026-12-22 have no such block; the dashboard then counts from the ledger
+  instead (says so in the card), which has no word counts outside claude.ai and dates months by each
+  entry's last update rather than its creation.
+- **By source** (follows the range and topic or project focus, by each entry's last update): every vault
+  conversation, claude.ai, Claude Code and pi side by side. A line per source with how many have notes,
+  how many don't, and how many have hidden content, then a table by topic or by class (the first part of
+  it, e.g. `activity+instructions` counts as `activity`). A conversation with several topics counts under
+  each. claude.ai and Claude Code follow the Chat and Code source toggles; pi has no export records of
+  its own, so it is always shown.
+- **Models** (whole vault): conversations and notes per model id, with which sources used it, from
+  `stats.json`'s `models` block (or the ledger's `models` if the block is missing). Pi runs non-Claude
+  models, so ids are often provider-prefixed (`qwen/...`); a leading `~` is dropped for display. Before
+  the vault records models, the card says so.
+- **Notes in the vault**: totals by type, status and topic, from `stats.json`. Whole vault, every source;
+  the range doesn't apply.
 - **Chat cost per note**: for each chat topic, the estimated cost of the chats the vault processed divided
   by the notes they fed. A note fed by several chats (or sessions) is split evenly between them. This is the
   cost of the original conversations, not of extraction (that is in the vault's run log). Notes fed by
-  Claude Code sessions aren't attributed, because Code records here carry no ledger id.
+  Claude Code or pi conversations aren't attributed: their ids never match the export, and pi has no
+  cost data here.
 
-Ledger fields it uses (full table in the vault tools' README): `topics`, `notes`, `hidden`, and `harness`
-(entries that have it are sessions and are left out of chat coverage). `class`, `updated` and
-`changed_upstream` aren't shown.
+Coverage and cost per note join the vault to the claude.ai export by uuid, so they cover claude.ai only.
+The by-source and models views use each ledger entry on its own; Claude Code and pi entries are never
+matched to export records or to the Overview.
+
+Ledger fields it uses (full table in the vault tools' README): `source` (`claude.ai`, `claude-code` or
+`pi`; on older builds without it, an entry with a `harness` came from that harness and one without is a
+claude.ai chat), `models`, `project` (null for a pi general chat), `topics`, `notes`, `hidden`, `class`
+and `updated`. From `stats.json`: `export`, `processed`, `notes`, `sources` and `models`.
+`changed_upstream` isn't shown.
 
 ## Claude Code Analyzer
 

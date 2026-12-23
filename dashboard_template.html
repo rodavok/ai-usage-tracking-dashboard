@@ -18,6 +18,7 @@
   --border: rgba(11, 11, 11, 0.10);
   --chat: #2a78d6;
   --code: #eb6834;
+  --pi: #00b894;
   --seq: #4a3aa7;
   --shadow: 0 1px 2px rgba(11, 11, 11, 0.04);
 }
@@ -35,6 +36,7 @@
     --border: rgba(255, 255, 255, 0.10);
     --chat: #3987e5;
     --code: #d95926;
+    --pi: #00a888;
     --seq: #9085e9;
     --shadow: none;
   }
@@ -52,6 +54,7 @@
   --border: rgba(255, 255, 255, 0.10);
   --chat: #3987e5;
   --code: #d95926;
+  --pi: #00a888;
   --seq: #9085e9;
   --shadow: none;
 }
@@ -191,6 +194,8 @@ header.top .sub { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
 .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 .swatch.chat { background: var(--chat); }
 .swatch.code { background: var(--code); }
+.swatch.pi { background: var(--pi); }
+.swatch.other { background: var(--muted); }
 
 /* Timeline */
 .chart { position: relative; }
@@ -200,6 +205,8 @@ header.top .sub { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
 .baseline { stroke: var(--axis); stroke-width: 1; }
 .bar-chat { fill: var(--chat); }
 .bar-code { fill: var(--code); }
+.bar-pi { fill: var(--pi); }
+.bar-other { fill: var(--muted); }
 .hit { fill: transparent; cursor: default; }
 .hit:hover { fill: var(--ink); fill-opacity: 0.05; }
 
@@ -240,7 +247,13 @@ header.top .sub { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
 .vlist .val { color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .vlist .track { height: 5px; margin-top: 3px; }
 .vlist .fill { height: 100%; border-radius: 0 3px 3px 0; min-width: 2px; background: var(--chat); }
-#vaultCost tr.total td { font-weight: 600; border-top: 1px solid var(--border); }
+#vaultCost tr.total td, #vaultSrcTable tr.total td, #vaultByTable tr.total td { font-weight: 600; border-top: 1px solid var(--border); }
+.vsrc-name { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+#vaultMonths { margin-top: 14px; }
+#vaultMonths svg text { fill: var(--muted); font-size: 11px; }
+.vhead-tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+#vaultByTable td.zero { color: var(--muted); }
+#vaultModels .msrc { display: inline-flex; gap: 10px; flex-wrap: wrap; }
 .vfoot { color: var(--muted); font-size: 12px; margin-top: 8px; }
 .more-btn {
   margin-top: 6px; border: 0; background: transparent; color: var(--ink-2); cursor: pointer;
@@ -408,6 +421,29 @@ footer li { margin: 3px 0; }
       <div class="card-head"><h2>Vault coverage</h2><span class="hint" id="vaultCovHint"></span></div>
       <div id="vaultCov"></div>
     </section>
+    <section class="card">
+      <div class="card-head"><h2>Where the vault comes from</h2><span class="hint" id="vaultSrcHint"></span></div>
+      <div class="table-scroll"><table id="vaultSrcTable"></table></div>
+      <div class="card-head" style="margin-top:14px"><h2 style="font-size:13px">Conversations per month, by source</h2><div class="legend" id="vaultMonthsLegend"></div></div>
+      <div id="vaultMonths"></div>
+      <div class="vfoot" id="vaultSrcFoot"></div>
+    </section>
+    <section class="grid two">
+      <div class="card">
+        <div class="card-head"><h2>By source</h2>
+          <div class="vhead-tools"><span class="hint" id="vaultByHint"></span>
+            <div class="seg" id="vaultBySeg" role="group" aria-label="Group by">
+              <button type="button" data-v="topic" aria-pressed="true">Topic</button>
+              <button type="button" data-v="class" aria-pressed="false">Class</button>
+            </div></div></div>
+        <div id="vaultByCov"></div>
+        <div class="table-scroll"><table id="vaultByTable"></table></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Models</h2><span class="hint">Whole vault; the range and topic focus don’t apply</span></div>
+        <div class="table-scroll" id="vaultModels"></div>
+      </div>
+    </section>
     <section class="grid two">
       <div class="card">
         <div class="card-head"><h2>Notes in the vault</h2><span class="hint">Whole vault; the range and topic focus don’t apply</span></div>
@@ -574,6 +610,7 @@ const state = {
   range: 'all',
   measure: 'n',
   focus: null,          // { src, group }
+  vaultBy: 'topic',     // Vault tab's By source table: 'topic' or 'class'
   search: '',
   sort: { key: 'date', dir: -1 },
   limit: 50,
@@ -1440,7 +1477,7 @@ function renderVault(rows) {
   const nb = document.getElementById('vaultNotes'); nb.replaceChildren();
   const n = V.notes || {};
   nb.append(
-    vaultStat('Notes', fmtInt(n.total || 0), 'including those from Claude Code sessions'),
+    vaultStat('Notes', fmtInt(n.total || 0), 'from every source: claude.ai, Claude Code and pi'),
     vaultList('By type', n.by_type),
     vaultList('By status', n.by_status),
     vaultList('By topic', n.by_topic, 10));
@@ -1455,7 +1492,7 @@ function renderVault(rows) {
   const tbl = document.getElementById('vaultCost');
   const hint = document.getElementById('vaultCostHint');
   hint.textContent = 'chats at API list prices';
-  hint.title = 'Chat cost is the estimated cost of the original conversations, not of the vault’s extraction. A note fed by several chats is split evenly between them. Notes from Claude Code sessions are not counted here.';
+  hint.title = 'Chat cost is the estimated cost of the original conversations, not of the vault’s extraction. A note fed by several chats is split evenly between them. Notes fed only by Claude Code or pi conversations are not counted here: those can’t be matched to the export.';
   const head = el('tr');
   for (const [t, c] of [['Topic', ''], ['Chats', 'num'], ['Notes', 'num'], ['Chat cost', 'num'], ['Per note', 'num']]) head.appendChild(el('th', c, t));
   const thead = el('thead'); thead.appendChild(head);
@@ -1473,7 +1510,210 @@ function renderVault(rows) {
   }
   if (byTopic.size) tb.appendChild(line('All', tot, 'total'));
   tbl.replaceChildren(thead, tb);
+
+  renderVaultSources(V);
+  renderVaultBy(V, rows);
+  renderVaultModels(V);
 }
+
+// ---------- vault: sources and models ----------
+// Every ledger entry is a vault-only row (V.rows): s = source, d = last updated,
+// c = class, t = topics (display names), nc = notes, vh = hidden, p = project
+// (sessions), m = models. Pi and Claude Code ids never match the export, so these
+// rows feed only the views below, never RECORDS.
+const VSRC = { 'claude.ai': { label: 'claude.ai', key: 'chat' }, 'claude-code': { label: 'Claude Code', key: 'code' }, pi: { label: 'pi', key: 'pi' } };
+const vsrcInfo = s => VSRC[s] || { label: s, key: 'other' };
+function vsrcOrder(list) {
+  const known = Object.keys(VSRC);
+  return [...new Set(list)].sort((a, b) => {
+    const ia = known.indexOf(a), ib = known.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b);
+  });
+}
+function vsrcName(s) {
+  const span = el('span', 'vsrc-name');
+  span.append(el('span', 'swatch ' + vsrcInfo(s).key), vsrcInfo(s).label);
+  return span;
+}
+const modelName = m => String(m).replace(/^~/, '');
+function vtable(tbl, heads, body) {
+  const head = el('tr');
+  for (const [t, c] of heads) head.appendChild(el('th', c, t));
+  const thead = el('thead'); thead.appendChild(head);
+  tbl.replaceChildren(thead, body);
+}
+
+function renderVaultSources(V) {
+  const S = V.sources || {};
+  const names = vsrcOrder(Object.keys(S));
+  const derived = V.sources_derived;
+  const hint = document.getElementById('vaultSrcHint');
+  hint.textContent = derived ? 'Whole vault, counted from the ledger' : 'Whole vault, from stats.json';
+  hint.title = derived ? 'This vault build has no per-source stats yet, so counts come from the ledger: no word counts outside claude.ai, and months go by last update rather than creation.' : '';
+  const tb = el('tbody');
+  for (const s of names) {
+    const d = S[s] || {};
+    const tr = el('tr'), td = el('td'); td.appendChild(vsrcName(s));
+    tr.append(td, el('td', 'num', fmtInt(d.conversations || 0)), el('td', 'num', fmtInt(d.chats || 0)),
+      el('td', 'num', fmtInt(d.sessions || 0)), el('td', 'num', d.words != null ? fmtInt(d.words) : '–'),
+      el('td', 'num', fmtInt(d.notes || 0)));
+    tb.appendChild(tr);
+  }
+  if (!names.length) { const tr = el('tr'), td = el('td', 'empty', 'No conversations in the vault ledger.'); td.colSpan = 6; tr.appendChild(td); tb.appendChild(tr); }
+  vtable(document.getElementById('vaultSrcTable'),
+    [['Source', ''], ['Conversations', 'num'], ['Chats', 'num'], ['Sessions', 'num'], ['Words', 'num'], ['Notes', 'num']], tb);
+  document.getElementById('vaultSrcFoot').textContent =
+    'Chats have no session note (claude.ai chats, pi general chats); sessions do (coding work in a project). ' +
+    'Notes counts the vault notes citing each source, so a note made from several sources counts once for each and the rows don’t add up to the vault total.' +
+    (derived ? ' This vault build predates per-source stats: words are known only for claude.ai, and months go by each conversation’s last update.' : '');
+
+  // Months, stacked by source
+  const legend = document.getElementById('vaultMonthsLegend'); legend.replaceChildren();
+  for (const s of names) { const k = el('span', 'k'); k.append(el('span', 'swatch ' + vsrcInfo(s).key), vsrcInfo(s).label); legend.appendChild(k); }
+  const box = document.getElementById('vaultMonths'); box.replaceChildren();
+  const keys = names.flatMap(s => Object.keys((S[s] || {}).by_month || {})).sort();
+  if (!keys.length) { box.appendChild(el('div', 'empty', 'No monthly counts in this vault build.')); return; }
+  const months = [];
+  for (let m = keys[0] + '-01'; m.slice(0, 7) <= keys[keys.length - 1]; m = addMonths(m, 1)) months.push(m.slice(0, 7));
+  const vals = months.map(m => names.map(s => ((S[s] || {}).by_month || {})[m] || 0));
+  const W = Math.max(280, box.clientWidth), H = 200;
+  const M = { l: 44, r: 6, t: 10, b: 26 };
+  const pw = W - M.l - M.r, ph = H - M.t - M.b;
+  const maxV = Math.max(0, ...vals.map(v => v.reduce((a, b) => a + b, 0)));
+  const stepV = Math.max(1, niceStep(maxV / 4));
+  const top = maxV > 0 ? Math.ceil(maxV / stepV) * stepV : stepV * 4;
+  const y = v => M.t + ph - (v / top) * ph;
+  const g = svg('svg', { width: W, height: H, role: 'img', 'aria-label': 'Vault conversations per month, stacked by source' });
+  for (let v = 0; v <= top + 1e-9; v += stepV) {
+    const yy = Math.round(y(v)) + 0.5;
+    if (v > 0) g.appendChild(svg('line', { x1: M.l, x2: W - M.r, y1: yy, y2: yy, class: 'gridline' }));
+    const t = svg('text', { x: M.l - 8, y: yy + 3.5, 'text-anchor': 'end' }); t.textContent = fmtInt(v); g.appendChild(t);
+  }
+  const n = months.length, stepX = pw / n;
+  const bw = Math.max(1, Math.min(34, stepX * 0.68));
+  const labelEvery = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(pw / 64))));
+  months.forEach((mo, i) => {
+    const x0 = M.l + i * stepX, bx = x0 + (stepX - bw) / 2;
+    const segs = names.map((s, j) => ({ s, v: vals[i][j] })).filter(x => x.v > 0);
+    let base = y(0);
+    segs.forEach((x, j) => {
+      const h = y(0) - y(x.v);
+      const last = j === segs.length - 1;
+      const gap = !last ? Math.min(2, h / 2) : 0;
+      const d = last ? topRoundedPath(bx, base - h, bw, h, 3) : `M${bx},${base}V${base - h + gap}H${bx + bw}V${base}Z`;
+      g.appendChild(svg('path', { d, class: 'bar-' + vsrcInfo(x.s).key }));
+      base -= h;
+    });
+    if (i % labelEvery === 0) {
+      const t = svg('text', { x: x0 + stepX / 2, y: H - 8, 'text-anchor': 'middle' });
+      t.textContent = fmtMonth(mo + '-01', false); g.appendChild(t);
+    }
+    const hit = svg('rect', { x: x0, y: M.t, width: Math.max(stepX, 1), height: ph, class: 'hit' });
+    hit.addEventListener('pointerenter', e => {
+      const rowsT = names.map((s, j) => ({ key: vsrcInfo(s).key, label: vsrcInfo(s).label, value: fmtInt(vals[i][j]) }));
+      rowsT.push({ label: 'Total', value: fmtInt(vals[i].reduce((a, b) => a + b, 0)) });
+      showTip(e, fmtMonth(mo + '-01', true), rowsT);
+    });
+    hit.addEventListener('pointermove', moveTip);
+    hit.addEventListener('pointerleave', hideTip);
+    g.appendChild(hit);
+  });
+  const by = Math.round(y(0)) + 0.5;
+  g.appendChild(svg('line', { x1: M.l, x2: W - M.r, y1: by, y2: by, class: 'baseline' }));
+  box.appendChild(g);
+}
+
+// Vault rows in scope: the range (by last update), the Chat / Code source toggles
+// (for claude.ai / Claude Code; pi has no export records and is always shown) and
+// the topic or project focus.
+function vaultRowsInScope(V) {
+  const b = rangeBounds();
+  return (V.rows || []).filter(r => {
+    if (r.s === 'claude.ai' && !state.sources.chat) return false;
+    if (r.s === 'claude-code' && !state.sources.code) return false;
+    if (!b.all && !(r.d && r.d >= b.start && r.d <= b.end)) return false;
+    if (state.focus) return state.focus.src === 'chat' ? (r.t || []).includes(state.focus.group) : r.p === state.focus.group;
+    return true;
+  });
+}
+function renderVaultBy(V, rows) {
+  const mode = state.vaultBy === 'class' ? 'class' : 'topic';
+  for (const btn of document.querySelectorAll('#vaultBySeg button')) btn.setAttribute('aria-pressed', String(btn.dataset.v === mode));
+  const vr = vaultRowsInScope(V);
+  const names = vsrcOrder([...Object.keys(V.sources || {}), ...vr.map(r => r.s)]);
+  const hint = document.getElementById('vaultByHint');
+  hint.textContent = (state.focus ? 'focused, ' : '') + 'by last update in the range';
+  hint.title = 'Every vault conversation, by its ledger entry. claude.ai and Claude Code follow the Chat and Code source toggles; pi is always shown. ' +
+    (mode === 'topic' ? 'A conversation with several topics counts under each.' : 'Grouped by the first part of the class (e.g. activity+instructions → activity).');
+
+  // Coverage per source: in the vault, with notes, hidden
+  const cov = document.getElementById('vaultByCov'); cov.replaceChildren();
+  const grid = el('div', 'vcov'); grid.style.marginTop = '0'; grid.style.marginBottom = '12px';
+  for (const s of names) {
+    const rs = vr.filter(r => r.s === s);
+    const st = vaultStat(vsrcInfo(s).label, fmtInt(rs.length),
+      `${fmtInt(rs.filter(r => r.nc).length)} with notes · ${fmtInt(rs.filter(r => !r.nc).length)} without · ${fmtInt(rs.filter(r => r.vh).length)} hidden`);
+    st.firstChild.replaceChildren(vsrcName(s));
+    grid.appendChild(st);
+  }
+  cov.appendChild(grid);
+
+  // Group table: rows = topic or primary class, columns = sources
+  const groups = new Map();
+  for (const r of vr) {
+    const keys = mode === 'topic' ? (r.t && r.t.length ? r.t : ['(no topic)']) : [(r.c || '(none)').split('+')[0]];
+    for (const k of keys) {
+      const gr = groups.get(k) || {};
+      gr[r.s] = (gr[r.s] || 0) + 1;
+      groups.set(k, gr);
+    }
+  }
+  const total = gr => names.reduce((t, s) => t + (gr[s] || 0), 0);
+  const tb = el('tbody');
+  const sorted = [...groups].sort((a, b) => total(b[1]) - total(a[1]) || a[0].localeCompare(b[0]));
+  for (const [k, gr] of sorted) {
+    const tr = el('tr'); tr.appendChild(el('td', null, k));
+    for (const s of names) tr.appendChild(el('td', 'num' + (gr[s] ? '' : ' zero'), gr[s] ? fmtInt(gr[s]) : '–'));
+    tr.appendChild(el('td', 'num', fmtInt(total(gr))));
+    tb.appendChild(tr);
+  }
+  if (!sorted.length) { const tr = el('tr'), td = el('td', 'empty', 'No vault conversations in this range.'); td.colSpan = names.length + 2; tr.appendChild(td); tb.appendChild(tr); }
+  else if (mode === 'class') {
+    const tr = el('tr', 'total'); tr.appendChild(el('td', null, 'All'));
+    for (const s of names) tr.appendChild(el('td', 'num', fmtInt(vr.filter(r => r.s === s).length)));
+    tr.appendChild(el('td', 'num', fmtInt(vr.length)));
+    tb.appendChild(tr);
+  }
+  vtable(document.getElementById('vaultByTable'),
+    [[mode === 'topic' ? 'Topic' : 'Class', ''], ...names.map(s => [vsrcInfo(s).label, 'num']), ['All', 'num']], tb);
+}
+
+function renderVaultModels(V) {
+  const box = document.getElementById('vaultModels'); box.replaceChildren();
+  const list = Object.entries(V.models || {}).sort((a, b) => (b[1].conversations || 0) - (a[1].conversations || 0) || a[0].localeCompare(b[0]));
+  if (!list.length) {
+    box.appendChild(el('div', 'empty', 'This vault build doesn’t record models yet. They appear after the vault’s next build (vault builds from 2026-12-22 on).'));
+    return;
+  }
+  const tb = el('tbody');
+  for (const [m, d] of list) {
+    const tr = el('tr');
+    const name = el('td', null, modelName(m)); name.title = m;
+    const st = el('td'), wrap = el('span', 'msrc');
+    for (const s of vsrcOrder(d.sources || [])) wrap.appendChild(vsrcName(s));
+    st.appendChild(wrap);
+    tr.append(name, el('td', 'num', fmtInt(d.conversations || 0)), el('td', 'num', fmtInt(d.notes || 0)), st);
+    tb.appendChild(tr);
+  }
+  const tbl = el('table');
+  vtable(tbl, [['Model', ''], ['Conversations', 'num'], ['Notes', 'num'], ['Used by', '']], tb);
+  box.appendChild(tbl);
+  box.appendChild(el('div', 'vfoot', 'A conversation that used several models counts under each, and so do its notes.'));
+}
+document.getElementById('vaultBySeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  state.vaultBy = b.dataset.v; render();
+});
 
 function renderView() {
   const map = state.view === 'map', vault = state.view === 'vault';
