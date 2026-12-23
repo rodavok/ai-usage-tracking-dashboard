@@ -3,4 +3,4 @@ Description=Remind me to request a claude.ai data export
 
 [Service]
 Type=oneshot
-ExecStart=/bin/bash -lc '%h/Projects/claude_dashboard/remind_export.sh'
+ExecStart=/bin/bash -lc '%h/Projects/ai_usage_tracking_dashboard/remind_export.sh'

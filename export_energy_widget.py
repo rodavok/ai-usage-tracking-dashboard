@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Export energy data for the frozenwhispers Jekyll widget.
-Reads from claude_dashboard output and writes simplified JSON to _data/.
+Reads from this dashboard's output and writes simplified JSON to _data/.
 """
 
 import json

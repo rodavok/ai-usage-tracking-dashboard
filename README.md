@@ -19,8 +19,8 @@ Analyze your claude.ai chats and [Claude Code](https://claude.ai/code) sessions 
 ## Installation
 
 ```bash
-git clone https://github.com/rodavok/claude-usage-dashboard.git
-cd claude-usage-dashboard
+git clone https://github.com/rodavok/ai-usage-tracking-dashboard.git
+cd ai-usage-tracking-dashboard
 
 # Optional dependencies (for better topic classification)
 pip install -r requirements.txt
